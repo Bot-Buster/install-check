@@ -1,0 +1,43 @@
+# Bot Buster Install Check, the GitHub Action. It runs coverage-check.js, which uses scan.js, both in this repository.
+# It needs Node.js 18 or later on the runner; GitHub-hosted runners have it. It reads the code only: no network, no
+# change to your files, no Bot Buster account.
+name: 'Bot Buster Install Check'
+description: 'Finds the forms and buttons in website code that a Bot Buster Quick Check or Track Tack could protect.'
+author: 'Bot Buster'
+branding:
+  icon: 'shield'
+  color: 'yellow'
+inputs:
+  path:
+    description: 'The folder to scan, relative to the workspace.'
+    required: false
+    default: '.'
+  fail-on:
+    description: 'none (report only), unprotected-qc (fail when a form with an email field is not protected), or unprotected (fail when any action has no Bot Buster).'
+    required: false
+    default: 'none'
+outputs:
+  actions:
+    description: 'How many actions the scan found.'
+    value: ${{ steps.check.outputs.actions }}
+  protected:
+    description: 'How many actions already have a Quick Check or a Track Tack in the code.'
+    value: ${{ steps.check.outputs.protected }}
+  incomplete:
+    description: 'How many actions have a Bot Buster mark, but no Quick Check script tag is in the code.'
+    value: ${{ steps.check.outputs.incomplete }}
+  unprotected:
+    description: 'How many actions have no Bot Buster in the code.'
+    value: ${{ steps.check.outputs.unprotected }}
+runs:
+  using: 'composite'
+  steps:
+    - id: check
+      shell: bash
+      env:
+        BB_PATH: ${{ inputs.path }}
+        BB_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        node "$GITHUB_ACTION_PATH/coverage-check.js" "$BB_PATH" --format outputs >> "$GITHUB_OUTPUT"
+        echo 'The report is in the summary of this workflow run.'
+        node "$GITHUB_ACTION_PATH/coverage-check.js" "$BB_PATH" --format md --fail-on "$BB_FAIL_ON" >> "$GITHUB_STEP_SUMMARY"
